@@ -100,11 +100,12 @@ dd { margin: 0; color: var(--text-secondary); }
   <div class="cards" id="cards"></div>
 
   <h2>銘柄別集計（列見出しクリックで並べ替え）</h2>
-  <div class="legend"><span>純増pt＝保有者ごとの期間内の保有割合の増減の合計（新規は5%からの増加とみなす）。推定金額＝増減pt × 発行済株式数 × 株価。訂正報告は集計から除外。</span></div>
+  <div class="legend"><span>純増pt＝保有者ごとの期間内の保有割合の増減の合計（新規は5%からの増加とみなす）。推定金額＝増減pt × 発行済株式数 × 株価。訂正報告は集計から除外。コード・銘柄名をクリックすると株探の個別銘柄ページ（会社概要・指標・チャート）を開きます。</span></div>
   <div class="table-wrap"><table id="tblStock"></table></div>
 
   <h2>提出書類一覧</h2>
   <div class="controls"><input class="search" id="q" type="search" placeholder="銘柄名・コード・提出者で絞り込み"></div>
+  <div class="legend"><span>コードは株探の個別銘柄ページ、銘柄名は EDINET の報告書原本を開きます。</span></div>
   <div class="table-wrap"><table id="tblDoc"></table></div>
 
   <h2>見方</h2>
@@ -129,6 +130,9 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const fmt = (v, d = 2, sign = false) =>
   v == null || Number.isNaN(v) ? "–" : (sign && v > 0 ? "+" : "") + v.toFixed(d);
 const dcls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+// 銘柄コード・銘柄単位の名前は株探の個別銘柄ページへ、書類単位の銘柄名は EDINET の原本へリンクする
+const kabutan = (code, text) => /^[0-9A-Z]{4}$/.test(code || "")
+  ? `<a href="https://kabutan.jp/stock/?code=${code}" target="_blank" rel="noopener" title="株探で開く">${esc(text ?? code)}</a>` : esc(text ?? code);
 const short = s => String(s ?? "").replace(/(株式会社|カンパニー|リミテッド|エルエルシー|エル・エル・シー|インク|ピーティーイー|エルティーディー|エル・ピー|エルピー)/g, "").replace(/[・\s]+$/, "").trim();
 
 document.getElementById("meta").textContent =
@@ -213,8 +217,8 @@ function renderKpis(rows, holders) {
 function renderCards(rows, holders, stocks) {
   const body = rows.filter(f => f.kind !== "訂正");
   const list = (title, items, fn) => `<div class="card"><h3>${title}</h3>${items.length ? `<ol>${items.map(fn).join("")}</ol>` : `<div class="empty">該当なし</div>`}</div>`;
-  const stockLi = s => `<li><div><span>${esc(s.code)} ${esc(s.issuer)}</span><span class="${dcls(s.netPt)}">${fmt(s.netPt, 2, true)}pt／${oku(s.amount)}</span></div><div class="sub">${esc(s.holderText)}</div></li>`;
-  const docLi = f => `<li><div><span><a href="${f.url}" target="_blank" rel="noopener">${esc(f.code)} ${esc(f.issuer)}</a></span><span class="${dcls(f.est_delta)}">${fmt(f.ratio)}%（${f.kind === "新規" ? "新規" : fmt(f.est_delta, 2, true)}）</span></div><div class="sub">${esc(f.date)} ${esc(short(f.filer))}${f.est_amount != null ? `／${oku(f.est_amount)}` : ""}</div></li>`;
+  const stockLi = s => `<li><div><span>${kabutan(s.code, `${s.code} ${s.issuer}`)}</span><span class="${dcls(s.netPt)}">${fmt(s.netPt, 2, true)}pt／${oku(s.amount)}</span></div><div class="sub">${esc(s.holderText)}</div></li>`;
+  const docLi = f => `<li><div><span>${kabutan(f.code)} <a href="${f.url}" target="_blank" rel="noopener" title="EDINETで報告書を開く">${esc(f.issuer)}</a></span><span class="${dcls(f.est_delta)}">${fmt(f.ratio)}%（${f.kind === "新規" ? "新規" : fmt(f.est_delta, 2, true)}）</span></div><div class="sub">${esc(f.date)} ${esc(short(f.filer))}${f.est_amount != null ? `／${oku(f.est_amount)}` : ""}</div></li>`;
   const recent = arr => [...arr].sort((a, b) => (b.submitted || "").localeCompare(a.submitted || ""));
   const top = (arr, key, dir) => arr.filter(x => dir * (x[key] ?? 0) > 0).sort((a, b) => dir * ((b[key] ?? 0) - (a[key] ?? 0))).slice(0, 10);
 
@@ -265,8 +269,8 @@ function renderTable(id, cols, rows, rerender) {
 
 function renderStocks(stocks) {
   renderTable("tblStock", [
-    { key: "code", label: "コード", cls: "l" },
-    { key: "issuer", label: "銘柄", cls: "l" },
+    { key: "code", label: "コード", cls: "l", render: r => kabutan(r.code) },
+    { key: "issuer", label: "銘柄", cls: "l", render: r => kabutan(r.code, r.issuer) },
     { key: "sector33", label: "業種", cls: "l" },
     { key: "netPt", label: "純増pt", render: r => `<span class="${dcls(r.netPt)}">${fmt(r.netPt, 2, true)}</span>` },
     { key: "amount", label: "推定金額 億円", render: r => `<span class="${dcls(r.amount)}">${r.amount == null ? "–" : fmt(r.amount, 1, true)}</span>` },
@@ -284,7 +288,7 @@ function renderDocs(rows) {
   renderTable("tblDoc", [
     { key: "submitted", label: "提出日時", cls: "l" },
     { key: "kind", label: "種別", cls: "l", render: r => `<span class="badge">${esc(r.kind)}</span>` },
-    { key: "code", label: "コード", cls: "l" },
+    { key: "code", label: "コード", cls: "l", render: r => kabutan(r.code) },
     { key: "issuer", label: "銘柄", cls: "l", render: r => `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.issuer)}</a>` },
     { key: "filer", label: "提出者", cls: "l" },
     { key: "category", label: "区分", cls: "l", render: r => `<span class="badge ${r.category === ACT ? "act" : ""}">${esc(r.category.replace(/（.*）/, ""))}</span>` },
