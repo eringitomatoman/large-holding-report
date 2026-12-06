@@ -100,7 +100,7 @@ dd { margin: 0; color: var(--text-secondary); }
   <div class="cards" id="cards"></div>
 
   <h2>銘柄別集計（列見出しクリックで並べ替え）</h2>
-  <div class="legend"><span>純増pt＝保有者ごとの期間内の保有割合の増減の合計（新規は5%からの増加とみなす）。推定金額＝増減pt × 発行済株式数 × 株価。「機関投資家 pt／億円」は、そのうち機関投資家の分だけを合計した値（区分の絞り込みで機関投資家を外すと空欄）。訂正報告は集計から除外。コード・銘柄名をクリックすると株探の個別銘柄ページ（会社概要・指標・チャート）を開きます。</span></div>
+  <div class="legend"><span>純増pt＝保有者ごとの期間内の保有割合の増減の合計（新規は5%からの増加とみなす）。推定金額＝増減pt × 発行済株式数 × 株価。「機関投資家」「アクティビスト」はその区分の保有者数（区分の絞り込みで外すと空欄）。訂正報告は集計から除外。コード・銘柄名をクリックすると株探の個別銘柄ページ（会社概要・指標・チャート）を開きます。</span></div>
   <div class="table-wrap"><table id="tblStock"></table></div>
 
   <h2>提出書類一覧</h2>
@@ -187,7 +187,7 @@ function byStock(holders) {
   const g = new Map();
   holders.forEach(h => {
     const k = h.code || h.issuer;
-    if (!g.has(k)) g.set(k, { code: h.code, issuer: h.issuer, sector33: h.sector33, netPt: 0, amount: null, instPt: null, instAmt: null, buyers: 0, sellers: 0, newCnt: 0, act: 0, proposal: 0, holders: [], last: "" });
+    if (!g.has(k)) g.set(k, { code: h.code, issuer: h.issuer, sector33: h.sector33, netPt: 0, amount: null, buyers: 0, sellers: 0, newCnt: 0, inst: 0, act: 0, proposal: 0, holders: [], last: "" });
     const s = g.get(k);
     s.netPt += h.netPt ?? 0;
     if (h.amount != null) s.amount = (s.amount ?? 0) + h.amount;
@@ -195,16 +195,12 @@ function byStock(holders) {
     if (h.netPt < 0) s.sellers++;
     if (h.isNew) s.newCnt++;
     if (h.category === ACT) s.act++;
-    if (h.category === INST && h.netPt != null) {
-      s.instPt = (s.instPt ?? 0) + h.netPt;
-      if (h.amount != null) s.instAmt = (s.instAmt ?? 0) + h.amount;
-    }
+    if (h.category === INST) s.inst++;
     if (h.proposal) s.proposal++;
     s.last = h.date > s.last ? h.date : s.last;
     s.holders.push(h);
   });
-  const r2 = v => v == null ? null : Math.round(v * 100) / 100;
-  return [...g.values()].map(s => ({ ...s, netPt: r2(s.netPt), instPt: r2(s.instPt),
+  return [...g.values()].map(s => ({ ...s, netPt: Math.round(s.netPt * 100) / 100,
     holderText: s.holders.sort((a, b) => Math.abs(b.netPt ?? 0) - Math.abs(a.netPt ?? 0))
       .map(h => `${short(h.filer)} ${fmt(h.ratio)}%（${fmt(h.netPt, 2, true)}）`).join("、") }));
 }
@@ -281,8 +277,7 @@ function renderStocks(stocks) {
     { key: "netPt", label: "純増pt", render: r => `<span class="${dcls(r.netPt)}">${fmt(r.netPt, 2, true)}</span>` },
     { key: "amount", label: "推定金額 億円", render: r => `<span class="${dcls(r.amount)}">${r.amount == null ? "–" : fmt(r.amount, 1, true)}</span>` },
     { key: "buyers", label: "増加者" }, { key: "sellers", label: "減少者" }, { key: "newCnt", label: "新規" },
-    { key: "instPt", label: "機関投資家 pt", render: r => r.instPt == null ? "" : `<span class="${dcls(r.instPt)}">${fmt(r.instPt, 2, true)}</span>` },
-    { key: "instAmt", label: "機関投資家 億円", render: r => r.instAmt == null ? "" : `<span class="${dcls(r.instAmt)}">${fmt(r.instAmt, 1, true)}</span>` },
+    { key: "inst", label: "機関投資家", render: r => r.inst ? `<span class="badge">${r.inst}件</span>` : "" },
     { key: "act", label: "アクティビスト", render: r => r.act ? `<span class="badge act">${r.act}件</span>` : "" },
     { key: "proposal", label: "重要提案", render: r => r.proposal ? `<span class="badge">${r.proposal}件</span>` : "" },
     { key: "last", label: "最終報告日" },
