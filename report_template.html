@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>セクター資金フロー</title>
+<style>
+:root {
+  --surface: #fcfcfb; --surface-2: #f4f3f0; --border: #e2e1dc;
+  --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #7a7974;
+  --up: #e34948; --down: #2a78d6; --mid: #f0efec; --dot: #2a78d6;
+  --grid: #e7e6e1; --axis: #b9b8b2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface: #1a1a19; --surface-2: #232321; --border: #3a3a37;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #94938b;
+    --up: #e66767; --down: #3987e5; --mid: #383835; --dot: #3987e5;
+    --grid: #2c2c2a; --axis: #5a5955;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1a1a19; --surface-2: #232321; --border: #3a3a37;
+  --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #94938b;
+  --up: #e66767; --down: #3987e5; --mid: #383835; --dot: #3987e5;
+  --grid: #2c2c2a; --axis: #5a5955;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--surface); color: var(--text-primary);
+  font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  font-size: 14px; line-height: 1.6;
+}
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 32px 0 8px; }
+.meta { color: var(--text-secondary); font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; margin: 20px 0 8px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button {
+  border: 0; background: transparent; color: var(--text-secondary); padding: 6px 14px;
+  font: inherit; cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+.card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.card h3 { font-size: 13px; margin: 0 0 6px; color: var(--text-secondary); font-weight: 600; }
+.card ol { margin: 0; padding-left: 20px; }
+.card li { display: flex; justify-content: space-between; gap: 8px; }
+.card li span:last-child { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.chart-wrap { position: relative; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+  display: none; min-width: 180px; z-index: 2;
+}
+.tip b { display: block; margin-bottom: 2px; }
+.tip div { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; }
+th, td { padding: 5px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
+th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; cursor: pointer; user-select: none; }
+th.grp { cursor: default; text-align: center; border-left: 1px solid var(--border); }
+th.l, td.l { text-align: left; }
+td { font-variant-numeric: tabular-nums; }
+td.first-of-grp, th.first-of-grp { border-left: 1px solid var(--border); }
+tbody tr:hover td { outline: 1px solid var(--axis); outline-offset: -1px; }
+th[aria-sort="descending"]::after { content: " ▼"; }
+th[aria-sort="ascending"]::after { content: " ▲"; }
+.badge { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); font-size: 11.5px; }
+.legend { display: flex; gap: 16px; align-items: center; font-size: 12px; color: var(--text-secondary); margin: 6px 0; flex-wrap: wrap; }
+.swatch { display: inline-block; width: 28px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: 13px; }
+dt { font-weight: 600; }
+dd { margin: 0; color: var(--text-secondary); }
+.note { font-size: 12px; color: var(--text-muted); }
+@media (max-width: 640px) { dl { grid-template-columns: 1fr; } dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>日本株 セクター別 株価動向・資金フロー</h1>
+  <div class="meta" id="meta"></div>
+
+  <div class="controls">
+    <div class="seg" id="segSector" role="group" aria-label="業種分類">
+      <button data-v="s33" aria-pressed="true">33業種</button>
+      <button data-v="s17" aria-pressed="false">17業種</button>
+    </div>
+    <div class="seg" id="segWin" role="group" aria-label="期間">
+      <button data-v="1W" aria-pressed="false">1週</button>
+      <button data-v="1M" aria-pressed="true">1か月</button>
+      <button data-v="3M" aria-pressed="false">3か月</button>
+    </div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <h2 id="scatterTitle"></h2>
+  <p class="note">横軸: 対象銘柄全体の平均との騰落率差（右ほど相対的に強い）／縦軸: 売買代金シェアの前期間比変化（上ほど資金が集まった）。点にカーソルを合わせると詳細。</p>
+  <div class="chart-wrap" id="chartWrap">
+    <svg id="scatter" viewBox="0 0 900 520" role="img" aria-label="騰落率と売買代金シェア変化の散布図"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+
+  <h2>一覧（列見出しクリックで並べ替え）</h2>
+  <div class="legend">
+    <span><span class="swatch" style="background:var(--up)"></span>プラス（上昇・流入）</span>
+    <span><span class="swatch" style="background:var(--down)"></span>マイナス（下落・流出）</span>
+    <span>色の濃さは列内の大きさ</span>
+  </div>
+  <div class="table-wrap"><table id="tbl"></table></div>
+
+  <h2>指標の見方</h2>
+  <dl>
+    <dt>騰落率</dt><dd>業種内の構成銘柄の騰落率の単純平均（%）。大型株の影響を受けにくい一方、指数の騰落率とは異なります。</dd>
+    <dt>ETF騰落率</dt><dd>17業種のみ。NEXT FUNDS TOPIX-17業種別ETF（時価総額加重）の騰落率。指数ベースの動きの目安。</dd>
+    <dt>代金シェア変化</dt><dd>対象銘柄全体の売買代金に占めるその業種の割合が、直前の同じ長さの期間からどれだけ変わったか（%ポイント）。プラスなら市場の資金・関心がその業種に移っています。</dd>
+    <dt>MF比率</dt><dd>マネーフロー比率。上昇日の売買代金をプラス、下落日をマイナスとして合計し、期間の売買代金で割った値（-100〜+100%）。プラスなら買い優勢の中で売買された＝資金流入超、マイナスなら流出超の推定。</dd>
+    <dt>売買代金増減率</dt><dd>期間の売買代金合計の前期間比（%）。</dd>
+    <dt>25日線上比率</dt><dd>最新終値が25日移動平均を上回る銘柄の割合（%）。業種内の物色の広がり。</dd>
+    <dt>判定</dt><dd>相対騰落率と代金シェア変化の符号による4分類。「資金流入・主導」= 相対的に強く資金も集中／「上昇も資金細る」= 強いが関心低下／「下落に売買集中」= 弱いのに売買増（投げ売り・押し目買いの攻防）／「資金流出・閑散」= 弱く関心も低下。</dd>
+  </dl>
+  <p class="note">データ: JPX 東証上場銘柄一覧（業種分類）、Yahoo Finance（日足・調整後終値と出来高）。売買代金は終値×出来高による概算です。投資部門別（海外投資家等）の売買は業種別には公表されていないため含みません。本レポートは投資判断の参考情報であり、投資を推奨するものではありません。</p>
+</main>
+
+<script>
+const DATA = /*__DATA__*/null;
+const WL = DATA.windows;
+const state = { set: "s33", win: "1M", sortKey: null, sortDir: -1 };
+
+const fmt = (v, d = 1, sign = true) =>
+  v == null || Number.isNaN(v) ? "–" : (sign && v > 0 ? "+" : "") + v.toFixed(d);
+
+const m = DATA.meta;
+document.getElementById("meta").textContent =
+  `基準日 ${m.asof}（作成 ${m.generated}）／ 対象 ${m.universe} ${m.n}銘柄` + (m.missing ? `（取得不可 ${m.missing}）` : "");
+
+function bindSeg(id, key) {
+  const el = document.getElementById(id);
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state[key] = b.dataset.v;
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    render();
+  });
+}
+bindSeg("segSector", "set");
+bindSeg("segWin", "win");
+
+function columns() {
+  const w = state.win, ks = Object.keys(WL);
+  const cols = [
+    { key: "業種", label: "業種", cls: "l", text: true },
+    { key: `判定_${w}`, label: `判定（${WL[w]}）`, cls: "l", text: true, badge: true },
+  ];
+  const grp = (name, prefix, d, heat) => ks.forEach((k, i) =>
+    cols.push({ key: `${prefix}_${k}`, label: WL[k], group: name, first: i === 0, d, heat }));
+  grp("騰落率 %", "騰落率", 1, true);
+  if (state.set === "s17") grp("ETF騰落率 %", "ETF騰落率", 1, true);
+  grp("代金シェア変化 pt", "代金シェア変化", 2, true);
+  grp("MF比率 %", "MF比率", 0, true);
+  cols.push({ key: `売買代金増減率_${w}`, label: `代金増減 %（${WL[w]}）`, first: true, d: 0, heat: true });
+  cols.push({ key: `売買代金_${w}`, label: `売買代金 億円（${WL[w]}）`, d: 0, sign: false });
+  cols.push({ key: "25日線上比率", label: "25日線上 %", d: 0, sign: false });
+  cols.push({ key: "銘柄数", label: "銘柄数", d: 0, sign: false });
+  return cols;
+}
+
+function heatBg(v, scale) {
+  if (v == null || !scale) return "";
+  const p = Math.min(Math.abs(v) / scale, 1) * 60;
+  return `background: color-mix(in oklab, var(${v >= 0 ? "--up" : "--down"}) ${p.toFixed(0)}%, var(--mid));`;
+}
+
+function robustScale(rows, key) {
+  const a = rows.map(r => Math.abs(r[key])).filter(x => x != null && !Number.isNaN(x)).sort((x, y) => x - y);
+  return a.length ? a[Math.floor(a.length * 0.9)] || a[a.length - 1] : 0;
+}
+
+function renderTable(rows) {
+  const cols = columns();
+  const sortKey = state.sortKey && cols.some(c => c.key === state.sortKey) ? state.sortKey : `代金シェア変化_${state.win}`;
+  // 欠損値は並び順に関係なく末尾へ
+  const sorted = [...rows].sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    if (x == null) return 1;
+    if (y == null) return -1;
+    const c = typeof x === "string" ? x.localeCompare(y, "ja") : x - y;
+    return state.sortDir * c;
+  });
+
+  const scales = Object.fromEntries(cols.filter(c => c.heat).map(c => [c.key, robustScale(rows, c.key)]));
+  let h = "<thead><tr>";
+  let lastGroup = null;
+  cols.forEach(c => {
+    if (!c.group) { h += `<th rowspan="2" class="${c.cls || ""} ${c.first ? "first-of-grp" : ""}" data-k="${c.key}" ${sortKey === c.key ? `aria-sort="${state.sortDir < 0 ? "descending" : "ascending"}"` : ""}>${c.label}</th>`; }
+    else if (c.group !== lastGroup) { h += `<th class="grp" colspan="${cols.filter(x => x.group === c.group).length}">${c.group}</th>`; }
+    lastGroup = c.group || null;
+  });
+  h += "</tr><tr>";
+  cols.filter(c => c.group).forEach(c => {
+    h += `<th class="${c.first ? "first-of-grp" : ""}" data-k="${c.key}" ${sortKey === c.key ? `aria-sort="${state.sortDir < 0 ? "descending" : "ascending"}"` : ""}>${c.label}</th>`;
+  });
+  h += "</tr></thead><tbody>";
+  sorted.forEach(r => {
+    h += "<tr>";
+    cols.forEach(c => {
+      const v = r[c.key];
+      const cls = `${c.cls || ""} ${c.first ? "first-of-grp" : ""}`;
+      if (c.text) h += `<td class="${cls}">${c.badge ? `<span class="badge">${v ?? "–"}</span>` : v}</td>`;
+      else h += `<td class="${cls}" style="${c.heat ? heatBg(v, scales[c.key]) : ""}">${fmt(v, c.d, c.sign !== false)}</td>`;
+    });
+    h += "</tr>";
+  });
+  const tbl = document.getElementById("tbl");
+  tbl.innerHTML = h + "</tbody>";
+  tbl.querySelectorAll("th[data-k]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.k;
+    state.sortDir = state.sortKey === k ? -state.sortDir : -1;
+    state.sortKey = k;
+    renderTable(rows);
+  }));
+}
+
+function renderCards(rows) {
+  const w = state.win;
+  const top = (key, dir, n = 5) => [...rows].filter(r => r[key] != null)
+    .sort((a, b) => dir * (b[key] - a[key])).slice(0, n);
+  const card = (title, list, key, d) => `<div class="card"><h3>${title}</h3><ol>${
+    list.map(r => `<li><span>${r["業種"]}</span><span>${fmt(r[key], d)}</span></li>`).join("")}</ol></div>`;
+  document.getElementById("cards").innerHTML =
+    card(`資金が集まった業種（代金シェア変化 pt・${WL[w]}）`, top(`代金シェア変化_${w}`, 1), `代金シェア変化_${w}`, 2) +
+    card(`資金が離れた業種（代金シェア変化 pt・${WL[w]}）`, top(`代金シェア変化_${w}`, -1), `代金シェア変化_${w}`, 2) +
+    card(`上昇率上位（%・${WL[w]}）`, top(`騰落率_${w}`, 1), `騰落率_${w}`, 1) +
+    card(`下落率上位（%・${WL[w]}）`, top(`騰落率_${w}`, -1), `騰落率_${w}`, 1);
+}
+
+function niceStep(span) {
+  const raw = span / 6, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p;
+  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
+}
+
+function renderScatter(rows) {
+  const w = state.win, xk = `相対騰落率_${w}`, yk = `代金シェア変化_${w}`;
+  document.getElementById("scatterTitle").textContent = `騰落率 × 資金の集まり方（${WL[w]}）`;
+  const svg = document.getElementById("scatter");
+  const W = 900, H = 520, L = 56, R = 20, T = 20, B = 44;
+  const pts = rows.filter(r => r[xk] != null && r[yk] != null);
+  const xm = Math.max(...pts.map(r => Math.abs(r[xk])), 0.5) * 1.1;
+  const ym = Math.max(...pts.map(r => Math.abs(r[yk])), 0.1) * 1.1;
+  const sx = v => L + (v + xm) / (2 * xm) * (W - L - R);
+  const sy = v => T + (ym - v) / (2 * ym) * (H - T - B);
+  let s = "";
+  const xs = niceStep(2 * xm), ys = niceStep(2 * ym);
+  for (let v = Math.ceil(-xm / xs) * xs; v <= xm; v += xs) {
+    const zero = Math.abs(v) < xs / 1e6;
+    s += `<line x1="${sx(v)}" x2="${sx(v)}" y1="${T}" y2="${H - B}" stroke="var(${zero ? "--axis" : "--grid"})" stroke-width="1"/>`;
+    s += `<text x="${sx(v)}" y="${H - B + 16}" text-anchor="middle">${fmt(zero ? 0 : v, xs < 1 ? 1 : 0)}</text>`;
+  }
+  for (let v = Math.ceil(-ym / ys) * ys; v <= ym; v += ys) {
+    const zero = Math.abs(v) < ys / 1e6;
+    s += `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(${zero ? "--axis" : "--grid"})" stroke-width="1"/>`;
+    s += `<text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end">${fmt(zero ? 0 : v, ys < 0.1 ? 2 : 1)}</text>`;
+  }
+  s += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">相対騰落率（%pt）</text>`;
+  s += `<text transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">代金シェア変化（pt）</text>`;
+  const q = [["資金流入・主導", W - R - 8, T + 14, "end"], ["上昇も資金細る", W - R - 8, H - B - 8, "end"],
+             ["下落に売買集中", L + 8, T + 14, "start"], ["資金流出・閑散", L + 8, H - B - 8, "start"]];
+  q.forEach(([t, x, y, a]) => s += `<text x="${x}" y="${y}" text-anchor="${a}" style="font-weight:600;fill:var(--text-muted)">${t}</text>`);
+
+  // 原点から遠い上位6業種のみ直接ラベル
+  const far = new Set([...pts].sort((a, b) => (Math.abs(b[xk]) / xm + Math.abs(b[yk]) / ym) - (Math.abs(a[xk]) / xm + Math.abs(a[yk]) / ym)).slice(0, 6).map(r => r["業種"]));
+  pts.forEach((r, i) => {
+    const cx = sx(r[xk]), cy = sy(r[yk]);
+    s += `<circle cx="${cx}" cy="${cy}" r="5" fill="var(--dot)" stroke="var(--surface)" stroke-width="2"/>`;
+    if (far.has(r["業種"])) s += `<text x="${cx + (cx > W - 140 ? -9 : 9)}" y="${cy + 4}" text-anchor="${cx > W - 140 ? "end" : "start"}" style="fill:var(--text-primary)">${r["業種"]}</text>`;
+    s += `<circle class="hit" data-i="${i}" cx="${cx}" cy="${cy}" r="12" fill="transparent"/>`;
+  });
+  svg.innerHTML = s;
+
+  const tip = document.getElementById("tip"), wrap = document.getElementById("chartWrap");
+  svg.querySelectorAll(".hit").forEach(c => {
+    c.addEventListener("mouseenter", () => {
+      const r = pts[+c.dataset.i];
+      tip.innerHTML = `<b>${r["業種"]}</b><div><span>判定</span><span>${r[`判定_${w}`]}</span></div>` +
+        `<div><span>騰落率</span><span>${fmt(r[`騰落率_${w}`])}%</span></div>` +
+        `<div><span>相対騰落率</span><span>${fmt(r[xk])}pt</span></div>` +
+        `<div><span>代金シェア変化</span><span>${fmt(r[yk], 2)}pt</span></div>` +
+        `<div><span>MF比率</span><span>${fmt(r[`MF比率_${w}`], 0)}%</span></div>` +
+        `<div><span>売買代金増減</span><span>${fmt(r[`売買代金増減率_${w}`], 0)}%</span></div>`;
+      tip.style.display = "block";
+      const box = svg.getBoundingClientRect(), k = box.width / W;
+      let left = +c.getAttribute("cx") * k + 16, top = +c.getAttribute("cy") * k + 8;
+      if (left + 200 > wrap.clientWidth) left -= 232;
+      tip.style.left = left + "px"; tip.style.top = top + "px";
+    });
+    c.addEventListener("mouseleave", () => tip.style.display = "none");
+  });
+}
+
+function render() {
+  const rows = DATA[state.set];
+  renderCards(rows);
+  renderScatter(rows);
+  renderTable(rows);
+}
+render();
+</script>
+</body>
+</html>

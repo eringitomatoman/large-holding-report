@@ -1,0 +1,69 @@
+name: 大量保有報告 日次サマリー
+
+on:
+  schedule:
+    - cron: "0 12 * * 1-5"  # 平日 21:00 JST (GitHub の cron は UTC。混雑時は数十分遅れることがある)
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "基準日 (YYYY-MM-DD、空欄なら当日)"
+        required: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: large-holding
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Tokyo
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: 大量保有報告を取得・集計
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: |
+          DATE="${{ github.event.inputs.date }}"
+          python large_holding.py ${DATE:+--date "$DATE"}
+
+      - name: 日次キャッシュをコミット
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/large_holding
+          git diff --cached --quiet || git commit -m "大量保有報告キャッシュ更新 $(date +%Y-%m-%d)"
+          git push
+
+      - name: 公開用ページを用意
+        run: |
+          mkdir -p site
+          cp "$(ls reports/large_holding_*.html | sort | tail -1)" site/index.html
+          cp "$(ls reports/large_holding_*.csv | sort | tail -1)" site/latest.csv
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

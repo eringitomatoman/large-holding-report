@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+logs/
+.env
+
+# 実行ごとに作り直すもの
+data/*.pkl
+data/data_j.xlsx
+reports/
+
+# 大量保有報告の日次キャッシュ (data/large_holding/*.csv) はリポジトリに蓄積する

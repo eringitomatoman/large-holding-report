@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大量保有報告サマリー</title>
+<style>
+:root {
+  --surface: #fcfcfb; --surface-2: #f4f3f0; --border: #e2e1dc;
+  --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #7a7974;
+  --up: #e34948; --down: #2a78d6; --mid: #f0efec; --accent: #b4590f;
+  --grid: #e7e6e1; --axis: #b9b8b2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface: #1a1a19; --surface-2: #232321; --border: #3a3a37;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #94938b;
+    --up: #e66767; --down: #3987e5; --mid: #383835; --accent: #e08a3c;
+    --grid: #2c2c2a; --axis: #5a5955;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1a1a19; --surface-2: #232321; --border: #3a3a37;
+  --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #94938b;
+  --up: #e66767; --down: #3987e5; --mid: #383835; --accent: #e08a3c;
+  --grid: #2c2c2a; --axis: #5a5955;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--surface); color: var(--text-primary);
+  font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  font-size: 14px; line-height: 1.6;
+}
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 32px 0 8px; }
+a { color: inherit; }
+.meta { color: var(--text-secondary); font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; margin: 20px 0 8px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button {
+  border: 0; background: transparent; color: var(--text-secondary); padding: 6px 14px;
+  font: inherit; cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 12px; }
+.kpi { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+.kpi span { display: block; font-size: 12px; color: var(--text-secondary); }
+.kpi b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+.card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.card h3 { font-size: 13px; margin: 0 0 6px; color: var(--text-secondary); font-weight: 600; }
+.card ol { margin: 0; padding-left: 20px; }
+.card li > div { display: flex; justify-content: space-between; gap: 8px; }
+.card li > div span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card li > div span:last-child { font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; }
+.card .sub { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .empty { color: var(--text-muted); font-size: 13px; }
+.table-wrap { overflow: auto; max-height: 640px; border: 1px solid var(--border); border-radius: 10px; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; }
+th, td { padding: 5px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
+th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; cursor: pointer; user-select: none; z-index: 1; }
+th.l, td.l { text-align: left; }
+td.wrap { white-space: normal; min-width: 260px; max-width: 420px; }
+td { font-variant-numeric: tabular-nums; }
+tbody tr:hover td { outline: 1px solid var(--axis); outline-offset: -1px; }
+th[aria-sort="descending"]::after { content: " ▼"; }
+th[aria-sort="ascending"]::after { content: " ▲"; }
+.badge { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); font-size: 11.5px; }
+.badge.act { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.up { color: var(--up); } .down { color: var(--down); }
+.search { font: inherit; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-primary); min-width: 240px; }
+.legend { display: flex; gap: 16px; align-items: center; font-size: 12px; color: var(--text-secondary); margin: 6px 0; flex-wrap: wrap; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: 13px; }
+dt { font-weight: 600; }
+dd { margin: 0; color: var(--text-secondary); }
+.note { font-size: 12px; color: var(--text-muted); }
+@media (max-width: 640px) { dl { grid-template-columns: 1fr; } dd { margin-bottom: 6px; } .search { min-width: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>日本株 大量保有報告サマリー</h1>
+  <div class="meta" id="meta"></div>
+
+  <div class="controls">
+    <div class="seg" id="segWin" role="group" aria-label="期間">
+      <button data-v="0" aria-pressed="true">当日</button>
+      <button data-v="6" aria-pressed="false">1週</button>
+      <button data-v="29" aria-pressed="false">1か月</button>
+      <button data-v="all" aria-pressed="false">全期間</button>
+    </div>
+    <div class="seg" id="segCat" role="group" aria-label="提出者区分（複数選択）"></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+  <div class="cards" id="cards"></div>
+
+  <h2>銘柄別集計（列見出しクリックで並べ替え）</h2>
+  <div class="legend"><span>純増pt＝保有者ごとの期間内の保有割合の増減の合計（新規は5%からの増加とみなす）。推定金額＝増減pt × 発行済株式数 × 株価。訂正報告は集計から除外。</span></div>
+  <div class="table-wrap"><table id="tblStock"></table></div>
+
+  <h2>提出書類一覧</h2>
+  <div class="controls"><input class="search" id="q" type="search" placeholder="銘柄名・コード・提出者で絞り込み"></div>
+  <div class="table-wrap"><table id="tblDoc"></table></div>
+
+  <h2>見方</h2>
+  <dl>
+    <dt>大量保有報告書</dt><dd>上場株式の保有割合が5%を超えた保有者が5営業日以内に提出する報告（「新規」）。以後、保有割合が1%以上増減した場合などに「変更報告書」を提出します。</dd>
+    <dt>保有割合・増減pt</dt><dd>共同保有者を含む合計の株券等保有割合（%）と、直前の報告書からの増減（%ポイント）。新規報告（*印）は直前の割合が開示されない（5%未満）ため「保有割合 − 5pt」と控えめに見積もっています。実際の増加はこれ以上です。</dd>
+    <dt>純増pt</dt><dd>同じ保有者の報告が期間内に複数あっても二重に数えないよう、最初の報告の直前割合から最新の割合までの差を保有者ごとに出し、銘柄ごとに合計した値。発行済株式に対する需給インパクトの目安です。</dd>
+    <dt>推定金額</dt><dd>増減pt × 発行済株式等総数 × 報告義務発生日の終値（Yahoo Finance）。小型株の大きな割合変化と大型株の小さな割合変化を、金額という共通の尺度で比べるための概算です。実際の取得単価や、市場外での取得（TOB・第三者割当など）は反映していません。</dd>
+    <dt>提出者区分</dt><dd>提出者名による簡易分類。初期表示はアクティビストと機関投資家のみ。証券会社＝貸株・トレーディング目的の報告が多く資金の向きを表しにくい、その他＝事業会社・創業家・個人等で TOB・資本提携・グループ再編など市場外の要因が多い。銀行・運用会社等の報告でも、保有目的に資本業務提携・経営統合・政策保有などが書かれているものはその他に含めます。ボタンで表示を切り替えられます。分類辞書は large_holding.py の FILER_CATEGORIES で編集できます。</dd>
+    <dt>重要提案行為</dt><dd>保有目的に、経営陣への提案（役員選任・配当・資本政策など）を行う可能性が明記された報告。アクティビストの関与度合いの目安です。</dd>
+  </dl>
+  <p class="note">データ: EDINET API（金融庁）大量保有報告書・変更報告書、JPX 東証上場銘柄一覧（業種）。報告は義務発生日から最大5営業日遅れて提出されます。本レポートは投資判断の参考情報であり、投資を推奨するものではありません。</p>
+</main>
+
+<script>
+const DATA = /*__DATA__*/null;
+const m = DATA.meta;
+const ACT = "アクティビスト";
+const state = { win: "0", cats: new Set(DATA.default_categories), q: "", sort: { tblStock: ["netPt", -1], tblDoc: ["submitted", -1] } };
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (v, d = 2, sign = false) =>
+  v == null || Number.isNaN(v) ? "–" : (sign && v > 0 ? "+" : "") + v.toFixed(d);
+const dcls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+const short = s => String(s ?? "").replace(/(株式会社|カンパニー|リミテッド|エルエルシー|エル・エル・シー|インク|ピーティーイー|エルティーディー|エル・ピー|エルピー)/g, "").replace(/[・\s]+$/, "").trim();
+
+document.getElementById("meta").textContent =
+  `基準日 ${m.asof}（集計期間 ${m.start}〜${m.asof}、作成 ${m.generated}）／ 当日 ${m.n_day}件・期間計 ${m.n}件`;
+
+const segCat = document.getElementById("segCat");
+segCat.innerHTML = DATA.categories.map(c => `<button data-v="${esc(c)}" aria-pressed="${state.cats.has(c)}">${esc(c.replace(/（.*）/, ""))}</button>`).join("");
+segCat.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const c = b.dataset.v;
+  if (state.cats.has(c) && state.cats.size > 1) state.cats.delete(c); else state.cats.add(c);
+  segCat.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", state.cats.has(x.dataset.v)));
+  render();
+});
+const segWin = document.getElementById("segWin");
+segWin.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.win = b.dataset.v;
+  segWin.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render();
+});
+document.getElementById("q").addEventListener("input", e => { state.q = e.target.value.trim(); renderDocs(current()); });
+
+function current() {
+  let from = m.start;
+  if (state.win !== "all") {
+    const d = new Date(m.asof + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - +state.win);
+    from = d.toISOString().slice(0, 10);
+  }
+  return DATA.filings.filter(f => f.date >= from && f.date <= m.asof && state.cats.has(f.category));
+}
+
+// 保有者ごとに、期間内で最初の報告の直前割合 (新規は5%) から最新の割合までを純増ptとする
+function byHolder(rows) {
+  const g = new Map();
+  [...rows].filter(f => f.kind !== "訂正" && f.ratio != null)
+    .sort((a, b) => (a.submitted || "").localeCompare(b.submitted || ""))
+    .forEach(f => {
+      const k = `${f.code || f.issuer}|${f.filer_edinet || f.filer}`;
+      const h = g.get(k);
+      if (!h) g.set(k, { first: f, last: f, n: 1 }); else { h.last = f; h.n++; }
+    });
+  return [...g.values()].map(({ first, last, n }) => {
+    const netPt = first.base == null ? null : last.ratio - first.base;
+    const amount = netPt == null || last.outstanding == null || last.price == null ? null : netPt / 100 * last.outstanding * last.price / 1e8;
+    return { ...last, n, isNew: first.kind === "新規", netPt, amount };
+  });
+}
+
+function byStock(holders) {
+  const g = new Map();
+  holders.forEach(h => {
+    const k = h.code || h.issuer;
+    if (!g.has(k)) g.set(k, { code: h.code, issuer: h.issuer, sector33: h.sector33, netPt: 0, amount: null, buyers: 0, sellers: 0, newCnt: 0, act: 0, proposal: 0, holders: [], last: "" });
+    const s = g.get(k);
+    s.netPt += h.netPt ?? 0;
+    if (h.amount != null) s.amount = (s.amount ?? 0) + h.amount;
+    if (h.netPt > 0) s.buyers++;
+    if (h.netPt < 0) s.sellers++;
+    if (h.isNew) s.newCnt++;
+    if (h.category === ACT) s.act++;
+    if (h.proposal) s.proposal++;
+    s.last = h.date > s.last ? h.date : s.last;
+    s.holders.push(h);
+  });
+  return [...g.values()].map(s => ({ ...s, netPt: Math.round(s.netPt * 100) / 100,
+    holderText: s.holders.sort((a, b) => Math.abs(b.netPt ?? 0) - Math.abs(a.netPt ?? 0))
+      .map(h => `${short(h.filer)} ${fmt(h.ratio)}%（${fmt(h.netPt, 2, true)}）`).join("、") }));
+}
+
+const oku = v => v == null ? "–" : `${fmt(v, Math.abs(v) < 10 ? 1 : 0, true)}億円`;
+
+function renderKpis(rows, holders) {
+  const body = rows.filter(f => f.kind !== "訂正");
+  const sum = arr => arr.reduce((a, h) => a + (h.amount ?? 0), 0);
+  const k = [["報告件数", rows.length], ["新規（5%超え）", body.filter(f => f.kind === "新規").length],
+             ["割合を増やした保有者", holders.filter(h => h.netPt > 0).length], ["割合を減らした保有者", holders.filter(h => h.netPt < 0).length],
+             ["推定 買い金額", oku(sum(holders.filter(h => h.amount > 0)))], ["推定 売り金額", oku(sum(holders.filter(h => h.amount < 0)))]];
+  document.getElementById("kpis").innerHTML = k.map(([l, v]) => `<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join("");
+}
+
+function renderCards(rows, holders, stocks) {
+  const body = rows.filter(f => f.kind !== "訂正");
+  const list = (title, items, fn) => `<div class="card"><h3>${title}</h3>${items.length ? `<ol>${items.map(fn).join("")}</ol>` : `<div class="empty">該当なし</div>`}</div>`;
+  const stockLi = s => `<li><div><span>${esc(s.code)} ${esc(s.issuer)}</span><span class="${dcls(s.netPt)}">${fmt(s.netPt, 2, true)}pt／${oku(s.amount)}</span></div><div class="sub">${esc(s.holderText)}</div></li>`;
+  const docLi = f => `<li><div><span><a href="${f.url}" target="_blank" rel="noopener">${esc(f.code)} ${esc(f.issuer)}</a></span><span class="${dcls(f.est_delta)}">${fmt(f.ratio)}%（${f.kind === "新規" ? "新規" : fmt(f.est_delta, 2, true)}）</span></div><div class="sub">${esc(f.date)} ${esc(short(f.filer))}${f.est_amount != null ? `／${oku(f.est_amount)}` : ""}</div></li>`;
+  const recent = arr => [...arr].sort((a, b) => (b.submitted || "").localeCompare(a.submitted || ""));
+  const top = (arr, key, dir) => arr.filter(x => dir * (x[key] ?? 0) > 0).sort((a, b) => dir * ((b[key] ?? 0) - (a[key] ?? 0))).slice(0, 10);
+
+  const acts = recent(body.filter(f => f.category === ACT)).slice(0, 10);
+  const props = recent(body.filter(f => f.proposal && f.category !== ACT)).slice(0, 10);
+  const news = [...body.filter(f => f.kind === "新規")].sort((a, b) => (b.ratio ?? 0) - (a.ratio ?? 0)).slice(0, 10);
+
+  const sec = new Map();
+  holders.forEach(h => { const k = h.sector33 || "不明"; const v = sec.get(k) || { name: k, amount: 0, pt: 0 };
+    v.amount += h.amount ?? 0; v.pt += h.netPt ?? 0; sec.set(k, v); });
+  const secs = [...sec.values()].sort((a, b) => b.amount - a.amount);
+  const secLi = s => `<li><div><span>${esc(s.name)}</span><span class="${dcls(s.amount)}">${oku(s.amount)}</span></div></li>`;
+
+  document.getElementById("cards").innerHTML =
+    list("保有割合が増えた銘柄（純増pt）", top(stocks, "netPt", 1), stockLi) +
+    list("保有割合が減った銘柄（純減pt）", top(stocks, "netPt", -1), stockLi) +
+    list("推定買い金額の大きい銘柄", top(stocks, "amount", 1), stockLi) +
+    list("推定売り金額の大きい銘柄", top(stocks, "amount", -1), stockLi) +
+    list("アクティビストの動き", acts, docLi) +
+    list("新規5%超え（保有割合順）", news, docLi) +
+    list("重要提案行為を目的に含む報告（アクティビスト以外）", props, docLi) +
+    list("業種別 推定純増金額（上位）", secs.filter(s => s.amount > 0).slice(0, 8), secLi) +
+    list("業種別 推定純減金額（上位）", [...secs].reverse().filter(s => s.amount < 0).slice(0, 8), secLi);
+}
+
+function sortRows(id, rows, defKey) {
+  const [key, dir] = state.sort[id];
+  return [...rows].sort((a, b) => {
+    const x = a[key], y = b[key];
+    if (x == null || x === "") return 1;
+    if (y == null || y === "") return -1;
+    return dir * (typeof x === "string" ? x.localeCompare(y, "ja") : x - y);
+  });
+}
+
+function renderTable(id, cols, rows, rerender) {
+  const [key, dir] = state.sort[id];
+  let h = "<thead><tr>" + cols.map(c => `<th class="${c.cls || ""}" data-k="${c.key}" ${key === c.key ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${c.label}</th>`).join("") + "</tr></thead><tbody>";
+  sortRows(id, rows).forEach(r => { h += "<tr>" + cols.map(c => `<td class="${c.cls || ""}">${c.render ? c.render(r) : esc(r[c.key])}</td>`).join("") + "</tr>"; });
+  const tbl = document.getElementById(id);
+  tbl.innerHTML = h + "</tbody>";
+  tbl.querySelectorAll("th[data-k]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.k;
+    state.sort[id] = [k, state.sort[id][0] === k ? -state.sort[id][1] : -1];
+    rerender();
+  }));
+}
+
+function renderStocks(stocks) {
+  renderTable("tblStock", [
+    { key: "code", label: "コード", cls: "l" },
+    { key: "issuer", label: "銘柄", cls: "l" },
+    { key: "sector33", label: "業種", cls: "l" },
+    { key: "netPt", label: "純増pt", render: r => `<span class="${dcls(r.netPt)}">${fmt(r.netPt, 2, true)}</span>` },
+    { key: "amount", label: "推定金額 億円", render: r => `<span class="${dcls(r.amount)}">${r.amount == null ? "–" : fmt(r.amount, 1, true)}</span>` },
+    { key: "buyers", label: "増加者" }, { key: "sellers", label: "減少者" }, { key: "newCnt", label: "新規" },
+    { key: "act", label: "アクティビスト", render: r => r.act ? `<span class="badge act">${r.act}件</span>` : "" },
+    { key: "proposal", label: "重要提案", render: r => r.proposal ? `<span class="badge">${r.proposal}件</span>` : "" },
+    { key: "last", label: "最終報告日" },
+    { key: "holderText", label: "保有者（最新の保有割合・期間内の増減pt）", cls: "l wrap" },
+  ], stocks, render);
+}
+
+function renderDocs(rows) {
+  const q = state.q.toLowerCase();
+  const shown = q ? rows.filter(f => [f.code, f.issuer, f.filer].some(v => String(v ?? "").toLowerCase().includes(q))) : rows;
+  renderTable("tblDoc", [
+    { key: "submitted", label: "提出日時", cls: "l" },
+    { key: "kind", label: "種別", cls: "l", render: r => `<span class="badge">${esc(r.kind)}</span>` },
+    { key: "code", label: "コード", cls: "l" },
+    { key: "issuer", label: "銘柄", cls: "l", render: r => `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.issuer)}</a>` },
+    { key: "filer", label: "提出者", cls: "l" },
+    { key: "category", label: "区分", cls: "l", render: r => `<span class="badge ${r.category === ACT ? "act" : ""}">${esc(r.category.replace(/（.*）/, ""))}</span>` },
+    { key: "ratio", label: "保有割合 %", render: r => fmt(r.ratio) },
+    { key: "ratio_prev", label: "前回 %", render: r => fmt(r.ratio_prev) },
+    { key: "est_delta", label: "増減 pt", render: r => `<span class="${dcls(r.est_delta)}">${fmt(r.est_delta, 2, true)}${r.kind === "新規" ? "*" : ""}</span>` },
+    { key: "est_amount", label: "推定金額 億円", render: r => `<span class="${dcls(r.est_amount)}">${r.est_amount == null ? "–" : fmt(r.est_amount, 1, true)}</span>` },
+    { key: "proposal", label: "重要提案", render: r => r.proposal ? "●" : "" },
+    { key: "purpose", label: "保有目的", cls: "l wrap" },
+    { key: "reason", label: "提出事由", cls: "l wrap" },
+  ], shown, () => renderDocs(rows));
+}
+
+function render() {
+  const rows = current();
+  const holders = byHolder(rows);
+  const stocks = byStock(holders);
+  renderKpis(rows, holders);
+  renderCards(rows, holders, stocks);
+  renderStocks(stocks);
+  renderDocs(rows);
+}
+render();
+</script>
+</body>
+</html>
