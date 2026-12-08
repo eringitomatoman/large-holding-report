@@ -2,7 +2,7 @@ name: 大量保有報告 日次サマリー
 
 on:
   schedule:
-    - cron: "0 12 * * 1-5"  # 平日 21:00 JST (GitHub の cron は UTC。混雑時は数十分遅れることがある)
+    - cron: "17 11 * * 1-5"  # 平日 20:17 JST (GitHub の cron は UTC。毎時0分は混雑して1時間ほど遅れるため避ける)
   workflow_dispatch:
     inputs:
       date:
