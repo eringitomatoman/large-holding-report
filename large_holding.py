@@ -9,9 +9,9 @@ EDINET API v2 から大量保有報告書・変更報告書を日付ごとに取
     環境変数 EDINET_API_KEY に設定する。
 
 使い方:
-    .venv\\Scripts\\python large_holding.py                   # 本日分を取得し、直近30日を集計
+    .venv\\Scripts\\python large_holding.py                   # 本日分を取得し、取得済みの全期間を集計
     .venv\\Scripts\\python large_holding.py --date 2026-12-04
-    .venv\\Scripts\\python large_holding.py --days 90         # 集計期間 (未取得の日は取得する)
+    .venv\\Scripts\\python large_holding.py --days 90         # 少なくとも直近90日を集計 (未取得の日は取得する)
     .venv\\Scripts\\python large_holding.py --refresh         # キャッシュを使わず取り直す
 """
 
@@ -345,13 +345,17 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--date", type=dt.date.fromisoformat, default=dt.date.today(), help="基準日 (YYYY-MM-DD)")
-    parser.add_argument("--days", type=int, default=30, help="集計する日数 (暦日)")
+    parser.add_argument("--days", type=int, default=30, help="少なくとも集計する直近の日数 (暦日)。それより前もキャッシュがあれば含める")
     parser.add_argument("--refresh", action="store_true", help="キャッシュを使わず取り直す")
     args = parser.parse_args()
 
     key = api_key()
     session = requests.Session()
-    dates = [args.date - dt.timedelta(days=i) for i in range(args.days)][::-1]
+    # 過去に取得した日はすべて集計に含める (レポートの「全期間」はキャッシュの最古日から)
+    start = args.date - dt.timedelta(days=args.days - 1)
+    cached = [dt.datetime.strptime(f.stem, "%Y%m%d").date() for f in CACHE_DIR.glob("*.csv")]
+    start = min([start, *(d for d in cached if d <= args.date)])
+    dates = [start + dt.timedelta(days=i) for i in range((args.date - start).days + 1)]
     print(f"大量保有報告を取得中 ({dates[0]:%Y-%m-%d} 〜 {dates[-1]:%Y-%m-%d})...")
     frames = [load_day(session, d, key, args.refresh) for d in dates if d.weekday() < 5]
     df = enrich(pd.concat(frames, ignore_index=True))
@@ -359,7 +363,7 @@ def main() -> None:
         sys.exit("対象期間に大量保有報告がありません")
 
     day = df[df["date"] == f"{args.date:%Y-%m-%d}"]
-    meta = {"asof": f"{args.date:%Y-%m-%d}", "start": f"{dates[0]:%Y-%m-%d}", "days": args.days,
+    meta = {"asof": f"{args.date:%Y-%m-%d}", "start": f"{dates[0]:%Y-%m-%d}", "days": len(dates),
             "generated": f"{dt.datetime.now():%Y-%m-%d %H:%M}", "n": int(len(df)), "n_day": int(len(day))}
 
     REPORT_DIR.mkdir(exist_ok=True)
