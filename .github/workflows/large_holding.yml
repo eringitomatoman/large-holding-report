@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 120
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -65,5 +65,14 @@ jobs:
         with:
           path: site
 
+      # アップロード直後は artifact が見つからず失敗することがあるため、少し待って1回だけやり直す
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+
+      - id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
